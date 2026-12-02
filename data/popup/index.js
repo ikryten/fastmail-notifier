@@ -494,6 +494,47 @@ document.addEventListener('keydown', e => {
   if (e.key === '#' || e.key === 'Delete') return $('trash').click();
 });
 
+/* ---------- fitting the window ---------- */
+
+/* index.css asks for 750x600, which is exactly what fits at 100% zoom. Chrome
+   scales a popup by the default page zoom but still caps its window at 800x600,
+   so at 125% the same request needs 938x750 and the whole document scrolled in
+   both directions. Shrinking to the cap divided by the zoom keeps the header and
+   footer on screen; an email wider than what is left scrolls inside its own frame
+   instead, which is where that scrollbar belongs.
+
+   The size has to come from the zoom factor, not from measuring the window:
+   Chrome sizes a popup to its content, so content sized to the window is circular.
+   An earlier version tried innerWidth and caught the window part-way through
+   sizing, which left it small at 100% and crawling open at anything above.
+
+   Chrome only. Its cap and its zoom are both in device-independent pixels, which
+   is what the arithmetic assumes; Firefox sizes popups its own way and has not
+   shown the problem. Below 100% nothing changes, since 750x600 already fits. */
+const CAP = {w: 800, h: 600};
+
+async function fit() {
+  if (IS_GECKO || !api.tabs || !api.tabs.getZoomSettings) return;
+  let zoom;
+  try {
+    zoom = (await api.tabs.getZoomSettings()).defaultZoomFactor;
+  }
+  catch (e) {
+    return;   // no active tab to ask about; keep the stylesheet size
+  }
+  if (!(zoom > 1)) return;
+
+  const body = document.body;
+  const css = getComputedStyle(body);
+  const want = {w: parseFloat(css.width), h: parseFloat(css.height)};
+  if (!(want.w > 0 && want.h > 0)) return;
+  // Floored, so a fractional zoom lands a fraction under the cap rather than over.
+  body.style.width = Math.min(want.w, Math.floor(CAP.w / zoom)) + 'px';
+  body.style.height = Math.min(want.h, Math.floor(CAP.h / zoom)) + 'px';
+}
+
+fit();
+
 /* ---------- wiring ---------- */
 
 async function load() {

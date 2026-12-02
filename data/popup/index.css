@@ -21,7 +21,10 @@ html, body { margin: 0; }
    The width is the part that matters. A great many HTML emails are laid out on a
    fixed 600px table, and the body iframe adds 32px of horizontal padding -- so at
    620px the content area was 588px, just under that table, which is exactly what
-   forced a horizontal scrollbar. 750px gives 718px and clears it. */
+   forced a horizontal scrollbar. 750px gives 718px and clears it.
+
+   This is the size at 100% zoom. Above that it no longer fits under the cap, and
+   fit() in index.js shrinks it to the cap divided by Chrome's default zoom. */
 body {
   width: 750px; height: 600px;
   display: flex; flex-direction: column;

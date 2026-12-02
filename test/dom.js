@@ -688,6 +688,41 @@ async function pageForward(w, n) {
   eq('an empty list saves no place', (await stub.storage.session.get('resume')).resume, null);
 }
 
+console.log('\n12. popup: it fits under the Chrome cap at the default zoom');
+
+/* Chrome scales the popup by the default zoom and caps the window at 800x600
+   device-independent pixels, so at 125% only 640x480 CSS pixels fit. */
+async function zoomedPopup(zoomSettings, extra) {
+  const stub = chromeStub(Object.assign({
+    tabs: {getZoomSettings: async () => {
+      if (zoomSettings instanceof Error) throw zoomSettings;
+      return zoomSettings;
+    }}
+  }, extra));
+  const w = await popupPage([], MBOX, 3, stub);
+  // jsdom loads no linked stylesheets, so the declared size is supplied directly.
+  const style = w.document.createElement('style');
+  style.textContent = read('data/popup/index.css');
+  w.document.head.appendChild(style);
+  await w.fit();
+  return w;
+}
+const size = w => [w.document.body.style.width, w.document.body.style.height];
+
+eq('at 100% the stylesheet size stands',
+   size(await zoomedPopup({defaultZoomFactor: 1})), ['', '']);
+eq('below 100% it stands too',
+   size(await zoomedPopup({defaultZoomFactor: 0.9})), ['', '']);
+eq('at 125% it shrinks to the cap',
+   size(await zoomedPopup({defaultZoomFactor: 1.25})), ['640px', '480px']);
+eq('at 110% it rounds down, so it never lands a fraction over the cap',
+   size(await zoomedPopup({defaultZoomFactor: 1.1})), ['727px', '545px']);
+eq('no answer from the zoom API leaves the stylesheet size',
+   size(await zoomedPopup(new Error('No active tab'))), ['', '']);
+eq('Firefox is left alone',
+   size(await zoomedPopup({defaultZoomFactor: 1.25},
+     {runtime: Object.assign(chromeStub().runtime, {getBrowserInfo() {}})})), ['', '']);
+
 console.log('\n' + (fail ? '\x1b[31m' : '\x1b[32m') + pass + ' passed, ' + fail + ' failed\x1b[0m\n');
 process.exit(fail ? 1 : 0);
 })();
